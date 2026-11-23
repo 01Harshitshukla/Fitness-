@@ -1,0 +1,330 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(key) {
+      return key is string && key.size() == 10 && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat.size() <= 40 && cat in [
+        'Full Body',
+        'Upper Body',
+        'Lower Body',
+        'Push / Pull / Legs',
+        'Core & Stability',
+        'Mobility',
+        'Cardio & Endurance',
+        'Recovery'
+      ];
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 60));
+    }
+
+    function isBoundedMapList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function userProfileExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'name', 'age', 'experience', 'workoutLocation', 'equipment',
+          'weeklyDays', 'sessionMinutes', 'goals', 'dietaryPreferences',
+          'sleepGoalHours', 'recoveryHabits', 'healthLimitations', 'unitSystem',
+          'hydrationTargetLiters', 'shareMeasurementsWithAI', 'shareLimitationsWithAI',
+          'onboardingCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'name', 'age', 'experience', 'workoutLocation', 'equipment',
+          'weeklyDays', 'sessionMinutes', 'goals', 'dietaryPreferences',
+          'sleepGoalHours', 'recoveryHabits', 'healthLimitations', 'unitSystem',
+          'hydrationTargetLiters', 'shareMeasurementsWithAI', 'shareLimitationsWithAI',
+          'onboardingCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.age is number && data.age >= 13 && data.age <= 100
+        && data.experience is string && data.experience.size() <= 20 && data.experience in ['beginner', 'intermediate', 'advanced']
+        && data.workoutLocation is string && data.workoutLocation.size() <= 20 && data.workoutLocation in ['home', 'gym', 'hybrid']
+        && isBoundedStringList(data.equipment, 20)
+        && data.weeklyDays is number && data.weeklyDays >= 1 && data.weeklyDays <= 7
+        && data.sessionMinutes is number && data.sessionMinutes >= 15 && data.sessionMinutes <= 120
+        && isBoundedStringList(data.goals, 8)
+        && isBoundedStringList(data.dietaryPreferences, 10)
+        && data.sleepGoalHours is number && data.sleepGoalHours >= 4 && data.sleepGoalHours <= 12
+        && data.recoveryHabits is string && data.recoveryHabits.size() <= 500
+        && data.healthLimitations is string && data.healthLimitations.size() <= 500
+        && data.unitSystem is string && data.unitSystem.size() <= 16 && data.unitSystem in ['metric', 'imperial']
+        && data.hydrationTargetLiters is number && data.hydrationTargetLiters >= 1 && data.hydrationTargetLiters <= 6
+        && data.shareMeasurementsWithAI is bool
+        && data.shareLimitationsWithAI is bool
+        && data.onboardingCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateMeasurements(data, userId) {
+      return data.keys().hasAll(['userId', 'maskOnScreen', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'heightCm', 'weightKg', 'maskOnScreen', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && (!('heightCm' in data) || data.heightCm == null || (data.heightCm is number && data.heightCm >= 100 && data.heightCm <= 250))
+        && (!('weightKg' in data) || data.weightKg == null || (data.weightKg is number && data.weightKg >= 30 && data.weightKg <= 300))
+        && data.maskOnScreen is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutLog(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'workoutId', 'title', 'category', 'source',
+          'durationMinutes', 'rpe', 'dateKey', 'notes', 'exercises',
+          'totalSets', 'totalVolumeKg', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'workoutId', 'title', 'category', 'source',
+          'durationMinutes', 'rpe', 'dateKey', 'notes', 'exercises',
+          'totalSets', 'totalVolumeKg', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.workoutId is string && data.workoutId.size() >= 1 && data.workoutId.size() <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidCategory(data.category)
+        && data.source is string && data.source.size() <= 20 && data.source in ['library', 'ai-generated']
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 240
+        && data.rpe is number && data.rpe >= 1 && data.rpe <= 10
+        && isValidDateKey(data.dateKey)
+        && data.notes is string && data.notes.size() <= 600
+        && isBoundedMapList(data.exercises, 25)
+        && data.totalSets is number && data.totalSets >= 0 && data.totalSets <= 200
+        && data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 200000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomWorkout(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'title', 'category', 'estimatedMinutes',
+          'adaptationNote', 'focusSummary', 'exercises', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'category', 'estimatedMinutes',
+          'adaptationNote', 'focusSummary', 'exercises', 'createdAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidCategory(data.category)
+        && data.estimatedMinutes is number && data.estimatedMinutes >= 10 && data.estimatedMinutes <= 120
+        && data.adaptationNote is string && data.adaptationNote.size() <= 600
+        && data.focusSummary is string && data.focusSummary.size() <= 300
+        && isBoundedMapList(data.exercises, 15)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDailyCheckIn(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'userId', 'dateKey', 'sleepHours', 'hydrationLiters', 'hydrationTargetLiters',
+          'recoveryScore', 'energyLevel', 'fatigueLevel', 'sorenessLevel',
+          'soreArea', 'mobilityLevel', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'dateKey', 'sleepHours', 'hydrationLiters', 'hydrationTargetLiters',
+          'recoveryScore', 'energyLevel', 'fatigueLevel', 'sorenessLevel',
+          'soreArea', 'mobilityLevel', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.dateKey == dateKey
+        && isValidDateKey(data.dateKey)
+        && data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24
+        && data.hydrationLiters is number && data.hydrationLiters >= 0 && data.hydrationLiters <= 12
+        && data.hydrationTargetLiters is number && data.hydrationTargetLiters >= 1 && data.hydrationTargetLiters <= 6
+        && data.recoveryScore is number && data.recoveryScore >= 1 && data.recoveryScore <= 5
+        && data.energyLevel is number && data.energyLevel >= 1 && data.energyLevel <= 5
+        && data.fatigueLevel is number && data.fatigueLevel >= 1 && data.fatigueLevel <= 5
+        && data.sorenessLevel is number && data.sorenessLevel >= 1 && data.sorenessLevel <= 5
+        && data.soreArea is string && data.soreArea.size() <= 80
+        && data.mobilityLevel is number && data.mobilityLevel >= 1 && data.mobilityLevel <= 5
+        && data.note is string && data.note.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachMessage(data, userId) {
+      return data.keys().hasAll(['userId', 'role', 'mode', 'content', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'role', 'mode', 'content', 'createdAt'])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.role is string && data.role.size() <= 16 && data.role in ['user', 'assistant']
+        && data.mode is string && data.mode.size() <= 16 && data.mode in ['coach', 'nutrition']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 6000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'age', 'experience', 'workoutLocation', 'equipment',
+          'weeklyDays', 'sessionMinutes', 'goals', 'dietaryPreferences',
+          'sleepGoalHours', 'recoveryHabits', 'healthLimitations', 'unitSystem',
+          'hydrationTargetLiters', 'shareMeasurementsWithAI', 'shareLimitationsWithAI',
+          'onboardingCompleted', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Isolated private measurements (strictly docId == 'measurements')
+      match /private/{docId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && docId == 'measurements';
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'measurements'
+          && isValidPrivateMeasurements(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (userProfileExists(userId) || existsAfter(/databases/$(database)/documents/users/$(userId)));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'measurements'
+          && isValidPrivateMeasurements(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['heightCm', 'weightKg', 'maskOnScreen', 'updatedAt'])
+          && userProfileExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && docId == 'measurements';
+      }
+
+      // Completed workout logs
+      match /workoutLogs/{logId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidWorkoutLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+
+      // Saved AI-generated custom workouts
+      match /customWorkouts/{workoutId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(workoutId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(workoutId)
+          && isValidCustomWorkout(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(workoutId);
+      }
+
+      // Daily readiness & hydration check-ins
+      match /dailyCheckIns/{dateKey} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateKey(dateKey);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isValidDailyCheckIn(incoming(), userId, dateKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isValidDailyCheckIn(incoming(), userId, dateKey)
+          && incoming().userId == existing().userId
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sleepHours', 'hydrationLiters', 'hydrationTargetLiters',
+            'recoveryScore', 'energyLevel', 'fatigueLevel', 'sorenessLevel',
+            'soreArea', 'mobilityLevel', 'note', 'updatedAt'
+          ])
+          && userProfileExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidDateKey(dateKey);
+      }
+
+      // Persistent AI coaching & nutrition messages
+      match /coachMessages/{messageId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(messageId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isValidCoachMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

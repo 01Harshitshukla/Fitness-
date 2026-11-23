@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Core fitness profile, schedule, preferences, and AI privacy toggles for a signed-in athlete. Excludes optional body measurements which are isolated in PrivateMeasurements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "age": { "type": "number" },
+        "experience": { "type": "string", "enum": ["beginner", "intermediate", "advanced"], "maxLength": 20 },
+        "workoutLocation": { "type": "string", "enum": ["home", "gym", "hybrid"], "maxLength": 20 },
+        "equipment": { "type": "array" },
+        "weeklyDays": { "type": "number" },
+        "sessionMinutes": { "type": "number" },
+        "goals": { "type": "array" },
+        "dietaryPreferences": { "type": "array" },
+        "sleepGoalHours": { "type": "number" },
+        "recoveryHabits": { "type": "string", "maxLength": 500 },
+        "healthLimitations": { "type": "string", "maxLength": 500 },
+        "unitSystem": { "type": "string", "enum": ["metric", "imperial"], "maxLength": 16 },
+        "hydrationTargetLiters": { "type": "number" },
+        "shareMeasurementsWithAI": { "type": "boolean" },
+        "shareLimitationsWithAI": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "age",
+        "experience",
+        "workoutLocation",
+        "equipment",
+        "weeklyDays",
+        "sessionMinutes",
+        "goals",
+        "dietaryPreferences",
+        "sleepGoalHours",
+        "recoveryHabits",
+        "healthLimitations",
+        "unitSystem",
+        "hydrationTargetLiters",
+        "shareMeasurementsWithAI",
+        "shareLimitationsWithAI",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateMeasurements": {
+      "title": "PrivateMeasurements",
+      "description": "Isolated optional body measurements stored strictly under the owner's private subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "maskOnScreen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "maskOnScreen", "createdAt", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed workout session record with per-exercise sets, reps, load, RPE, and notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workoutId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Full Body",
+            "Upper Body",
+            "Lower Body",
+            "Push / Pull / Legs",
+            "Core & Stability",
+            "Mobility",
+            "Cardio & Endurance",
+            "Recovery"
+          ],
+          "maxLength": 40
+        },
+        "source": { "type": "string", "enum": ["library", "ai-generated"], "maxLength": 20 },
+        "durationMinutes": { "type": "number" },
+        "rpe": { "type": "number" },
+        "dateKey": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "exercises": { "type": "array" },
+        "totalSets": { "type": "number" },
+        "totalVolumeKg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "workoutId",
+        "title",
+        "category",
+        "source",
+        "durationMinutes",
+        "rpe",
+        "dateKey",
+        "notes",
+        "exercises",
+        "totalSets",
+        "totalVolumeKg",
+        "createdAt"
+      ]
+    },
+    "CustomWorkout": {
+      "title": "CustomWorkout",
+      "description": "AI-generated adaptive workout saved to a user's personal training list.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Full Body",
+            "Upper Body",
+            "Lower Body",
+            "Push / Pull / Legs",
+            "Core & Stability",
+            "Mobility",
+            "Cardio & Endurance",
+            "Recovery"
+          ],
+          "maxLength": 40
+        },
+        "estimatedMinutes": { "type": "number" },
+        "adaptationNote": { "type": "string", "maxLength": 600 },
+        "focusSummary": { "type": "string", "maxLength": 300 },
+        "exercises": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "estimatedMinutes",
+        "adaptationNote",
+        "focusSummary",
+        "exercises",
+        "createdAt"
+      ]
+    },
+    "DailyCheckIn": {
+      "title": "DailyCheckIn",
+      "description": "Daily sleep, hydration, recovery, energy, fatigue, soreness, and mobility tracking record keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "sleepHours": { "type": "number" },
+        "hydrationLiters": { "type": "number" },
+        "hydrationTargetLiters": { "type": "number" },
+        "recoveryScore": { "type": "number" },
+        "energyLevel": { "type": "number" },
+        "fatigueLevel": { "type": "number" },
+        "sorenessLevel": { "type": "number" },
+        "soreArea": { "type": "string", "maxLength": 80 },
+        "mobilityLevel": { "type": "number" },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "sleepHours",
+        "hydrationLiters",
+        "hydrationTargetLiters",
+        "recoveryScore",
+        "energyLevel",
+        "fatigueLevel",
+        "sorenessLevel",
+        "soreArea",
+        "mobilityLevel",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "Persistent user-specific AI coaching or nutrition message turn.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"], "maxLength": 16 },
+        "mode": { "type": "string", "enum": ["coach", "nutrition"], "maxLength": 16 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 6000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "mode", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user training profile and preferences."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateMeasurements" },
+      "description": "Owner-only isolated optional body measurements (docId = measurements)."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Owner-only completed workout logs."
+    },
+    "/users/{userId}/customWorkouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/CustomWorkout" },
+      "description": "Owner-only saved AI-generated adaptive workouts."
+    },
+    "/users/{userId}/dailyCheckIns/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyCheckIn" },
+      "description": "Owner-only daily sleep, hydration, recovery, energy, fatigue, soreness, and mobility check-ins."
+    },
+    "/users/{userId}/coachMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "Owner-only persistent AI coach and nutrition conversation history."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "TOJI FIT AI",
+  "description": "Build Strength. Master Consistency. AI-powered personal fitness, recovery, nutrition, and strength training coach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
